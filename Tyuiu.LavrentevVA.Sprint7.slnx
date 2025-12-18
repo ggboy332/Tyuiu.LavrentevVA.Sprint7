@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="AppUrbanTransport.Lib/AppUrbanTransport.Lib.csproj" Id="4da15049-727b-4572-ab1a-4a972245cd7b" />
+  <Project Path="AppUrbanTransport.Test/AppUrbanTransport.Test.csproj" Id="f7d99e5f-f4ae-43cf-9902-22c9b9e7cdd3" />
+  <Project Path="AppUrbanTransport/AppUrbanTransport.csproj" Id="1e418e3b-6ab0-441a-b2b4-5844dc265cf4" />
+</Solution>
