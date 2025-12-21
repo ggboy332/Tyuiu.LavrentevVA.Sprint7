@@ -1,13 +1,13 @@
-using System; 
-using System.Collections.Generic; 
-using System.Drawing; 
-using System.Linq; 
-using System.Windows.Forms; 
-using AppUrbanTransport.Lib; 
+using System; // базовые типы
+using System.Collections.Generic; // списки
+using System.Drawing; // цвета
+using System.Linq; // LINQ
+using System.Windows.Forms; // WinForms
+using AppUrbanTransport.Lib; // наши модели и сервис
 
 namespace AppUrbanTransport
 {
-    
+    // Главная форма приложения. Наследуемся от Form, чтобы работали все стандартные методы.
     public partial class FormMain_LVA : Form
     {
         // Создаём сервис для работы с данными (CSV и операции)
@@ -32,6 +32,10 @@ namespace AppUrbanTransport
         // Данные для простого графика (кол-во на каждый вид транспорта)
         private Dictionary<string, int> _lastChartData_LVA = new();
 
+        // Новые настройки диаграммы
+        private Color _chartColor_LVA = Color.SteelBlue; // цвет столбиков/линии диаграммы
+        private string _chartType_LVA = "Столбики"; // текущий тип диаграммы
+
         // Конструктор формы. Здесь вызывается генерация интерфейса.
         public FormMain_LVA()
         {
@@ -47,6 +51,8 @@ namespace AppUrbanTransport
             InitToolTips_LVA(); // добавляем подсказки
             RefreshTypes_LVA(); // готовим список видов транспорта
             ApplyFiltersAndRefresh_LVA(); // показываем данные
+            // Подписываем обработчик клавиш (горячие клавиши)
+            this.KeyDown += FormMain_LVA_KeyDown;
         }
 
         // Настройка колонок таблицы
@@ -205,10 +211,11 @@ namespace AppUrbanTransport
 
             // Для графика считаем сколько маршрутов каждого вида
             _lastChartData_LVA = _dataService.CountByType(current);
+            labelCountAfterFilters_LVA.Text = $"Записей: {current.Count}"; // живой счётчик
             panelChart_LVA.Invalidate(); // перерисовать панель графика
         }
 
-        // Рисуем очень простой столбиковый график на панели
+        // Рисуем очень простой столбиковый/круговой/линейный график на панели
         private void panelChart_LVA_Paint(object? sender, PaintEventArgs e)
         {
             var g = e.Graphics; // получаем "холст" для рисования
@@ -230,6 +237,15 @@ namespace AppUrbanTransport
                 return; // выходим
             }
 
+            // В зависимости от выбранного типа диаграммы рисуем разными методами
+            if (_chartType_LVA == "Столбики") DrawBarChart(g, rect);
+            else if (_chartType_LVA == "Круг") DrawPieChart(g, rect);
+            else DrawLineChart(g, rect);
+        }
+
+        // Столбиковая диаграмма
+        private void DrawBarChart(Graphics g, Rectangle rect)
+        {
             int margin = 30; // отступы вокруг графика
             var plot = Rectangle.Inflate(rect, -margin, -margin); // область графика
 
@@ -240,7 +256,7 @@ namespace AppUrbanTransport
             int barWidth = Math.Max(10, plot.Width / (n * 2)); // ширина столбика
             int index = 0; // текущий индекс столбика
 
-            using var brush = new SolidBrush(Color.SteelBlue); // кисть для заливки столбиков
+            using var brush = new SolidBrush(_chartColor_LVA); // кисть для заливки столбиков выбранным цветом
             using var axisPen = new Pen(Color.Black); // ручка для рамки
 
             g.DrawRectangle(axisPen, plot); // рисуем рамку вокруг графика
@@ -263,6 +279,90 @@ namespace AppUrbanTransport
                 TextRenderer.DrawText(g, kv.Value.ToString(), panelChart_LVA.Font, valRect, Color.Black, TextFormatFlags.HorizontalCenter);
 
                 index++; // переходим к следующему столбику
+            }
+        }
+
+        // Круговая диаграмма
+        private void DrawPieChart(Graphics g, Rectangle rect)
+        {
+            int margin = 20; // отступ
+            var plot = Rectangle.Inflate(rect, -margin, -margin); // область круга
+            int total = _lastChartData_LVA.Values.Sum(); if (total == 0) total = 1; // сумма значений
+            using var pen = new Pen(Color.Black, 1); // контур
+
+            float startAngle = 0f; // начальный угол
+            int i = 0; // индекс сектора
+            foreach (var kv in _lastChartData_LVA)
+            {
+                float sweep = 360f * (kv.Value / (float)total); // угол сектора
+                var color = ChangeBrightness(_chartColor_LVA, 1f - (i * 0.1f)); // чуть меняем яркость для разных секторов
+                using var sectorBrush = new SolidBrush(color);
+                g.FillPie(sectorBrush, plot, startAngle, sweep); // рисуем сектор
+                g.DrawPie(pen, plot, startAngle, sweep); // рисуем контур
+
+                // Подпись категории рядом
+                var cx = plot.Left + plot.Width / 2; var cy = plot.Top + plot.Height / 2; // центр
+                double mid = (startAngle + sweep / 2) * Math.PI / 180.0; // средний угол
+                int lx = cx + (int)(Math.Cos(mid) * (plot.Width / 2 + 10)); // X подписи
+                int ly = cy + (int)(Math.Sin(mid) * (plot.Height / 2 + 10)); // Y подписи
+                TextRenderer.DrawText(g, $"{kv.Key} ({kv.Value})", panelChart_LVA.Font, new Point(lx, ly), Color.Black);
+
+                startAngle += sweep; // следующий сектор
+                i++;
+            }
+        }
+
+        // Линейный график (ломаная по количеству типов)
+        private void DrawLineChart(Graphics g, Rectangle rect)
+        {
+            int margin = 30; var plot = Rectangle.Inflate(rect, -margin, -margin); // область графика
+            var ordered = _lastChartData_LVA.OrderBy(kv => kv.Key).ToList(); // сортируем категории по алфавиту
+            int n = ordered.Count; int max = ordered.Max(k => k.Value); if (max == 0) max = 1; // максимум
+            using var pen = new Pen(_chartColor_LVA, 2); // перо линии
+            using var axisPen = new Pen(Color.Black); g.DrawRectangle(axisPen, plot); // рамка
+
+            // Рисуем отрезки между точками
+            for (int i = 0; i < n - 1; i++)
+            {
+                int x1 = plot.Left + (int)((i / (double)(n - 1)) * plot.Width);
+                int y1 = plot.Bottom - (int)(ordered[i].Value / (double)max * (plot.Height - 20));
+                int x2 = plot.Left + (int)(((i + 1) / (double)(n - 1)) * plot.Width);
+                int y2 = plot.Bottom - (int)(ordered[i + 1].Value / (double)max * (plot.Height - 20));
+                g.DrawLine(pen, x1, y1, x2, y2);
+            }
+
+            // Подписи категорий снизу
+            for (int i = 0; i < n; i++)
+            {
+                int x = plot.Left + (int)((i / (double)(n - 1)) * plot.Width);
+                var labelRect = new Rectangle(x - 30, plot.Bottom + 2, 60, 18);
+                TextRenderer.DrawText(g, ordered[i].Key, panelChart_LVA.Font, labelRect, Color.Black, TextFormatFlags.HorizontalCenter);
+            }
+        }
+
+        // Помощник: изменить яркость цвета (множитель 0..1)
+        private static Color ChangeBrightness(Color c, float factor)
+        {
+            int r = Math.Min(255, Math.Max(0, (int)(c.R * factor)));
+            int g = Math.Min(255, Math.Max(0, (int)(c.G * factor)));
+            int b = Math.Min(255, Math.Max(0, (int)(c.B * factor)));
+            return Color.FromArgb(r, g, b);
+        }
+
+        // Обработка клика по панели диаграммы — если включена связка, фильтруем таблицу по категории
+        protected override void OnMouseClick(MouseEventArgs e)
+        {
+            base.OnMouseClick(e); // стандартное поведение
+            if (!checkBoxLinkFilter_LVA.Checked) return; // если связка выключена — выходим
+            if (_chartType_LVA == "Столбики" && _lastChartData_LVA.Count > 0)
+            {
+                var rect = panelChart_LVA.ClientRectangle; // область панели
+                int margin = 30; var plot = Rectangle.Inflate(rect, -margin, -margin); // область графика
+                int n = _lastChartData_LVA.Count; int barWidth = Math.Max(10, plot.Width / (n * 2)); // ширина
+                int index = (e.X - plot.Left) / (barWidth * 2); // индекс столбика по X
+                index = Math.Min(Math.Max(0, index), n - 1); // ограничиваем
+                var key = _lastChartData_LVA.Keys.ElementAt(index); // название категории
+                comboBoxTypeFilter_LVA.SelectedItem = key; // устанавливаем фильтр по виду
             }
         }
 
@@ -359,6 +459,13 @@ namespace AppUrbanTransport
         // Добавить новую запись из полей ввода
         private void buttonAdd_LVA_Click(object? sender, EventArgs e)
         {
+            // Простая валидация ввода
+            if (string.IsNullOrWhiteSpace(textBoxType_LVA.Text) || string.IsNullOrWhiteSpace(textBoxNumber_LVA.Text))
+            {
+                MessageBox.Show("Введите вид транспорта и номер маршрута", "Проверка", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
             // Формируем запись из полей
             var r = new TransportRoute();
             r.TransportType = textBoxType_LVA.Text.Trim(); // вид транспорта
@@ -402,11 +509,128 @@ namespace AppUrbanTransport
             MessageBox.Show("1) Откройте CSV. 2) Используйте фильтры и поиск. 3) Добавляйте/редактируйте записи. 4) Сохраните CSV.", "Руководство пользователя", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
+        // Горячие клавиши: Ctrl+O, Ctrl+S, Delete, F1
+        private void FormMain_LVA_KeyDown(object? sender, KeyEventArgs e)
+        {
+            if (e.Control && e.KeyCode == Keys.O) { buttonOpen_LVA_Click(sender, EventArgs.Empty); e.Handled = true; }
+            else if (e.Control && e.KeyCode == Keys.S) { buttonSave_LVA_Click(sender, EventArgs.Empty); e.Handled = true; }
+            else if (e.KeyCode == Keys.Delete) { buttonDelete_LVA_Click(sender, EventArgs.Empty); e.Handled = true; }
+            else if (e.KeyCode == Keys.F1) { buttonUserGuide_LVA_Click(sender, EventArgs.Empty); e.Handled = true; }
+        }
+
+        // Сброс фильтров (кнопка на панели)
+        private void buttonResetFilters_LVA_Click(object? sender, EventArgs e)
+        {
+            textBoxSearch_LVA.Text = string.Empty; // очистить поиск
+            comboBoxTypeFilter_LVA.SelectedIndex = -1; // снять выбор типа
+            checkBoxFrom_LVA.Checked = false; // снять дату ОТ
+            checkBoxTo_LVA.Checked = false; // снять дату ДО
+            checkBoxMin_LVA.Checked = false; // снять минимум
+            checkBoxMax_LVA.Checked = false; // снять максимум
+            numericUpDownMin_LVA.Value = 0; // ноль
+            numericUpDownMax_LVA.Value = 0; // ноль
+            _lastSortKey_LVA = string.Empty; // сброс сортировки
+            _sortAscending_LVA = true; // по умолчанию
+            ApplyFiltersAndRefresh_LVA(); // обновить
+        }
+
         // Этот метод нужен дизайнеру: он указан в FormMain.Designer.cs
         // Он вызывается, когда меняется значение в поле даты "От даты"
         private void dateTimePickerFrom_LVA_ValueChanged(object? sender, EventArgs e)
         {
-            ApplyFiltersAndRefresh_LVA(); // просто пересчитываем фильтры и обновляем таблицу
+            ApplyFiltersAndRefresh_LVA(); // пересчитываем фильтры и обновляем таблицу
+        }
+
+        // Смена типа диаграммы из комбобокса
+        private void comboBoxChartType_LVA_SelectedIndexChanged(object? sender, EventArgs e)
+        {
+            _chartType_LVA = (comboBoxChartType_LVA.SelectedItem as string) ?? "Столбики"; // запоминаем тип
+            panelChart_LVA.Invalidate(); // перерисовать
+        }
+
+        // Выбор цвета диаграммы через ColorDialog
+        private void buttonChartColor_LVA_Click(object? sender, EventArgs e)
+        {
+            using var cd = new ColorDialog(); // диалог выбора цвета
+            cd.Color = _chartColor_LVA; // текущий цвет
+            if (cd.ShowDialog() == DialogResult.OK) // если пользователь выбрал
+            {
+                _chartColor_LVA = cd.Color; // запоминаем
+                panelChart_LVA.Invalidate(); // перерисовать диаграмму
+            }
+        }
+
+        // Экспорт диаграммы в PNG
+        private void buttonChartExport_LVA_Click(object? sender, EventArgs e)
+        {
+            using var sfd = new SaveFileDialog(); // диалог сохранения
+            sfd.Filter = "PNG Image (*.png)|*.png"; // фильтр
+            sfd.Title = "Сохранить диаграмму"; // заголовок
+            if (sfd.ShowDialog() != DialogResult.OK) return; // отмена
+
+            using var bmp = new Bitmap(panelChart_LVA.Width, panelChart_LVA.Height); // создаём картинку размера панели
+            panelChart_LVA.DrawToBitmap(bmp, new Rectangle(0, 0, bmp.Width, bmp.Height)); // рисуем панель в картинку
+            bmp.Save(sfd.FileName, System.Drawing.Imaging.ImageFormat.Png); // сохраняем PNG
+            MessageBox.Show("Диаграмма сохранена", "PNG", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
+        // Генерация простых демо-данных (50 записей)
+        private void buttonDemoData_LVA_Click(object? sender, EventArgs e)
+        {
+            var rnd = new Random(); // генератор
+            string[] types = { "Автобус", "Трамвай", "Троллейбус" }; // виды
+            string[] stops = { "Центр", "Вокзал", "Парк", "Школа", "Площадь" }; // остановки
+
+            var list = new List<TransportRoute>(); // будущий список
+            for (int i = 0; i < 50; i++)
+            {
+                var t = types[rnd.Next(types.Length)];
+                var num = rnd.Next(1, 50).ToString();
+                var date = DateTime.Today.AddDays(-rnd.Next(0, 365));
+                var start = stops[rnd.Next(stops.Length)];
+                var end = stops[rnd.Next(stops.Length)];
+                var minutes = rnd.Next(5, 90);
+                var notes = rnd.NextDouble() < 0.2 ? "Часы пик" : string.Empty;
+
+                list.Add(new TransportRoute
+                {
+                    TransportType = t,
+                    RouteNumber = num,
+                    IntroducedDate = date,
+                    StartStop = start,
+                    EndStop = end,
+                    TravelTimeMinutes = minutes,
+                    Notes = notes
+                });
+            }
+
+            _routes_LVA = list; // заменяем текущие маршруты
+            RefreshTypes_LVA(); // обновляем список типов
+            _lastSortKey_LVA = string.Empty; // сбрасываем сортировку
+            ApplyFiltersAndRefresh_LVA(); // показываем данные
+        }
+
+        // Включение/выключение тепловой окраски строк в таблице
+        private void checkBoxHeatmapRows_LVA_CheckedChanged(object? sender, EventArgs e)
+        {
+            if (checkBoxHeatmapRows_LVA.Checked)
+                dataGridViewRoutes_LVA.CellFormatting += DataGridViewRoutes_LVA_CellFormatting; // включаем
+            else
+                dataGridViewRoutes_LVA.CellFormatting -= DataGridViewRoutes_LVA_CellFormatting; // выключаем
+            dataGridViewRoutes_LVA.Invalidate(); // перерисовать
+        }
+
+        // Раскраска строк: чем больше время в пути — тем "краснее" фон
+        private void DataGridViewRoutes_LVA_CellFormatting(object? sender, DataGridViewCellFormattingEventArgs e)
+        {
+            if (dataGridViewRoutes_LVA.Rows[e.RowIndex].DataBoundItem is TransportRoute r)
+            {
+                double v = Math.Min(1.0, Math.Max(0.0, r.TravelTimeMinutes / 90.0)); // нормируем 0..1
+                int red = (int)(255 * v);
+                int green = (int)(255 * (1 - v));
+                var color = Color.FromArgb(255, red, green, 0); // фон строки (градиент от зелёного к красному)
+                dataGridViewRoutes_LVA.Rows[e.RowIndex].DefaultCellStyle.BackColor = color;
+            }
         }
     }
 }

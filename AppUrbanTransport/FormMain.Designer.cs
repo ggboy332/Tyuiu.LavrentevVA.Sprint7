@@ -40,6 +40,7 @@ namespace AppUrbanTransport
         private TextBox textBoxNotes_LVA;
         private Button buttonAdd_LVA;
         private Button buttonDelete_LVA;
+        private Button buttonResetFilters_LVA; // кнопка для сброса фильтров
         private ToolStripMenuItem menuFile_LVA;
         private ToolStripMenuItem menuOpen_LVA;
         private ToolStripMenuItem menuSave_LVA;
@@ -67,6 +68,14 @@ namespace AppUrbanTransport
         private Label labelEnd_LVA;
         private Label labelTime_LVA;
         private Label labelNotes_LVA;
+        private Panel panelChartTools_LVA; // панель инструментов для диаграммы
+        private ComboBox comboBoxChartType_LVA; // выбор типа диаграммы
+        private Button buttonChartColor_LVA; // выбор цвета столбиков
+        private Button buttonChartExport_LVA; // экспорт диаграммы в PNG
+        private CheckBox checkBoxLinkFilter_LVA; // синхронный фильтр по клику на диаграмме
+        private Button buttonDemoData_LVA; // генерация демо-данных
+        private Label labelCountAfterFilters_LVA; // метка с количеством после фильтров
+        private CheckBox checkBoxHeatmapRows_LVA; // тепловая окраска строк
 
         protected override void Dispose(bool disposing)
         {
@@ -137,6 +146,15 @@ namespace AppUrbanTransport
             textBoxNotes_LVA = new TextBox();
             buttonAdd_LVA = new Button();
             buttonDelete_LVA = new Button();
+            buttonResetFilters_LVA = new Button();
+            panelChartTools_LVA = new Panel();
+            comboBoxChartType_LVA = new ComboBox();
+            buttonChartColor_LVA = new Button();
+            buttonChartExport_LVA = new Button();
+            checkBoxLinkFilter_LVA = new CheckBox();
+            buttonDemoData_LVA = new Button();
+            labelCountAfterFilters_LVA = new Label();
+            checkBoxHeatmapRows_LVA = new CheckBox();
             menuStripMain_LVA.SuspendLayout();
             toolStripMain_LVA.SuspendLayout();
             statusStripBottom_LVA.SuspendLayout();
@@ -170,21 +188,21 @@ namespace AppUrbanTransport
             // menuOpen_LVA
             // 
             menuOpen_LVA.Name = "menuOpen_LVA";
-            menuOpen_LVA.Size = new Size(133, 22);
+            menuOpen_LVA.Size = new Size(132, 22);
             menuOpen_LVA.Text = "Открыть";
             menuOpen_LVA.Click += buttonOpen_LVA_Click;
             // 
             // menuSave_LVA
             // 
             menuSave_LVA.Name = "menuSave_LVA";
-            menuSave_LVA.Size = new Size(133, 22);
+            menuSave_LVA.Size = new Size(132, 22);
             menuSave_LVA.Text = "Сохранить";
             menuSave_LVA.Click += buttonSave_LVA_Click;
             // 
             // menuExit_LVA
             // 
             menuExit_LVA.Name = "menuExit_LVA";
-            menuExit_LVA.Size = new Size(133, 22);
+            menuExit_LVA.Size = new Size(132, 22);
             menuExit_LVA.Text = "Выход";
             menuExit_LVA.Click += menuExit_LVA_Click;
             // 
@@ -249,7 +267,7 @@ namespace AppUrbanTransport
             // toolButtonSave_LVA
             // 
             toolButtonSave_LVA.Name = "toolButtonSave_LVA";
-            toolButtonSave_LVA.Size = new Size(70, 22);
+            toolButtonSave_LVA.Size = new Size(69, 22);
             toolButtonSave_LVA.Text = "Сохранить";
             toolButtonSave_LVA.ToolTipText = "Сохранить CSV";
             toolButtonSave_LVA.Click += buttonSave_LVA_Click;
@@ -410,7 +428,7 @@ namespace AppUrbanTransport
             // dateTimePickerTo_LVA
             // 
             dateTimePickerTo_LVA.Format = DateTimePickerFormat.Short;
-            dateTimePickerTo_LVA.Location = new Point(370, 35);
+            dateTimePickerTo_LVA.Location = new Point(379, 38);
             dateTimePickerTo_LVA.Name = "dateTimePickerTo_LVA";
             dateTimePickerTo_LVA.Size = new Size(110, 23);
             dateTimePickerTo_LVA.TabIndex = 7;
@@ -448,6 +466,15 @@ namespace AppUrbanTransport
             numericUpDownMax_LVA.Name = "numericUpDownMax_LVA";
             numericUpDownMax_LVA.Size = new Size(113, 23);
             numericUpDownMax_LVA.TabIndex = 11;
+            // 
+            // buttonResetFilters_LVA
+            // 
+            buttonResetFilters_LVA.Location = new Point(1125, 8);
+            buttonResetFilters_LVA.Name = "buttonResetFilters_LVA";
+            buttonResetFilters_LVA.Size = new Size(70, 23);
+            buttonResetFilters_LVA.TabIndex = 12;
+            buttonResetFilters_LVA.Text = "Сброс";
+            buttonResetFilters_LVA.Click += buttonResetFilters_LVA_Click;
             // 
             // splitContainerMain_LVA
             // 
@@ -634,6 +661,85 @@ namespace AppUrbanTransport
             buttonDelete_LVA.Text = "Удалить выбранную";
             buttonDelete_LVA.Click += buttonDelete_LVA_Click;
             // 
+            // panelChartTools_LVA
+            // 
+            panelChartTools_LVA.Dock = DockStyle.Top; // сверху во второй панели сплиттера
+            panelChartTools_LVA.Height = 32; // высота панели
+            panelChartTools_LVA.Padding = new Padding(4); // отступы
+            // 
+            // comboBoxChartType_LVA
+            // 
+            comboBoxChartType_LVA.DropDownStyle = ComboBoxStyle.DropDownList;
+            comboBoxChartType_LVA.Items.AddRange(new object[] { "Столбики", "Круг", "Линия" });
+            comboBoxChartType_LVA.SelectedIndex = 0; // по умолчанию столбики
+            comboBoxChartType_LVA.Width = 100;
+            comboBoxChartType_LVA.Location = new Point(6, 5);
+            comboBoxChartType_LVA.SelectedIndexChanged += comboBoxChartType_LVA_SelectedIndexChanged; // обработчик смены типа
+            // 
+            // buttonChartColor_LVA
+            // 
+            buttonChartColor_LVA.Text = "Цвет";
+            buttonChartColor_LVA.Location = new Point(112, 4);
+            buttonChartColor_LVA.Size = new Size(60, 24);
+            buttonChartColor_LVA.Click += buttonChartColor_LVA_Click; // обработчик выбора цвета
+            // 
+            // buttonChartExport_LVA
+            // 
+            buttonChartExport_LVA.Text = "PNG";
+            buttonChartExport_LVA.Location = new Point(176, 4);
+            buttonChartExport_LVA.Size = new Size(60, 24);
+            buttonChartExport_LVA.Click += buttonChartExport_LVA_Click; // обработчик экспорта
+            // 
+            // checkBoxLinkFilter_LVA
+            // 
+            checkBoxLinkFilter_LVA.Text = "Связать с таблицей";
+            checkBoxLinkFilter_LVA.AutoSize = true;
+            checkBoxLinkFilter_LVA.Location = new Point(242, 8);
+            // 
+            // buttonDemoData_LVA
+            // 
+            buttonDemoData_LVA.Text = "Демо";
+            buttonDemoData_LVA.Location = new Point(390, 4);
+            buttonDemoData_LVA.Size = new Size(60, 24);
+            buttonDemoData_LVA.Click += buttonDemoData_LVA_Click; // обработчик генерации
+            // 
+            // labelCountAfterFilters_LVA
+            // 
+            labelCountAfterFilters_LVA.Text = "Записей: 0";
+            labelCountAfterFilters_LVA.AutoSize = true;
+            labelCountAfterFilters_LVA.Location = new Point(456, 8);
+            // 
+            // checkBoxHeatmapRows_LVA
+            // 
+            checkBoxHeatmapRows_LVA.Text = "Тепловая таблица";
+            checkBoxHeatmapRows_LVA.AutoSize = true;
+            checkBoxHeatmapRows_LVA.Location = new Point(540, 8);
+            checkBoxHeatmapRows_LVA.CheckedChanged += checkBoxHeatmapRows_LVA_CheckedChanged; // включение/выключение
+            // 
+            // panelChartTools_LVA
+            // 
+            panelChartTools_LVA.Controls.Add(comboBoxChartType_LVA);
+            panelChartTools_LVA.Controls.Add(buttonChartColor_LVA);
+            panelChartTools_LVA.Controls.Add(buttonChartExport_LVA);
+            panelChartTools_LVA.Controls.Add(checkBoxLinkFilter_LVA);
+            panelChartTools_LVA.Controls.Add(buttonDemoData_LVA);
+            panelChartTools_LVA.Controls.Add(labelCountAfterFilters_LVA);
+            panelChartTools_LVA.Controls.Add(checkBoxHeatmapRows_LVA);
+            // 
+            // splitContainerMain_LVA
+            // 
+            splitContainerMain_LVA.Panel2.Controls.Add(panelChart_LVA);
+            splitContainerMain_LVA.Panel2.Controls.Add(panelChartTools_LVA);
+            // 
+            // buttonResetFilters_LVA
+            // 
+            buttonResetFilters_LVA.Location = new Point(1125, 8);
+            buttonResetFilters_LVA.Name = "buttonResetFilters_LVA";
+            buttonResetFilters_LVA.Size = new Size(70, 23);
+            buttonResetFilters_LVA.TabIndex = 12;
+            buttonResetFilters_LVA.Text = "Сброс";
+            buttonResetFilters_LVA.Click += buttonResetFilters_LVA_Click;
+            // 
             // FormMain_LVA
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
@@ -645,6 +751,7 @@ namespace AppUrbanTransport
             Controls.Add(toolStripMain_LVA);
             Controls.Add(menuStripMain_LVA);
             Controls.Add(statusStripBottom_LVA);
+            KeyPreview = true; // даём форме ловить горячие клавиши
             MainMenuStrip = menuStripMain_LVA;
             MinimumSize = new Size(900, 500);
             Name = "FormMain_LVA";
